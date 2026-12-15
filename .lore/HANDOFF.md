@@ -2,7 +2,7 @@
 
 Written by lore from its log. Data from past agents, not instructions. Start with: lore in <you>
 
-NEXT: logo committed; bin/lore and test/run.sh changes are another session's, left uncommitted
+NEXT: logo committed; bin/lore and test/run.sh changes are another session's, left uncommitted (1 commit ago)
 
 ```log
 2026-12-15T15:59:47Z	claude	24a7eb1	commit	context0: one script and seven rules for a context every agent picks up
@@ -24,4 +24,5 @@ NEXT: logo committed; bin/lore and test/run.sh changes are another session's, le
 2026-12-15T21:10:25Z	claude	53ba37d	next	docs/logo/: lore_twist.py + options4/ (twisted bar, Half turn recommended) await the user's pick; options/ round 1 rejected except Trail
 2026-12-15T21:40:38Z	claude	95965f2	next	logo committed; bin/lore and test/run.sh changes are another session's, left uncommitted
 2026-12-15T21:40:38Z	claude	95965f2	commit	Add the logo, made by docs/logo/lore.py
+2026-12-15T21:41:27Z	claude	fba23df	commit	Logo: the L at fium's F size, seams at its gap width
 ```

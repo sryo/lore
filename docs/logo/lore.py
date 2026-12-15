@@ -112,7 +112,19 @@ def shapes(zs=None, turn=turn_at):
         if len(run) > 1: seams.append(run)
     head = ps[0]
     ys = [y for _, y in [rotate(p, 0, MID) for p in TILTED]]
-    return ink, seams, head, (min(ys), max(ys))
+    top, bot = min(ys), max(ys)
+
+    # a seam that stops near the trail's top or bottom carries on along its own line
+    # until it leaves the trail, so the sliver beside it tapers out instead of ending flat
+    def carry(a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(dx, dy) or 1
+        return (b[0] + dx / n * 400, b[1] + dy / n * 400)
+    near = lambda p: min(abs(p[1] - top), abs(p[1] - bot)) < 3 * SEAM
+    for run in seams:
+        if near(run[-1]): run.append(carry(run[-4 if len(run) > 3 else 0], run[-1]))
+        if near(run[0]): run.insert(0, carry(run[3 if len(run) > 3 else -1], run[0]))
+    return ink, seams, head, (top, bot)
 
 
 def body(uid, paint, zs=None, turn=turn_at, clip=None, head_on=True):
