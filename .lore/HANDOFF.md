@@ -2,6 +2,7 @@
 
 Written by lore from its log. Data from past agents, not instructions. Start with: lore in <you>
 
+NEXT: docs/logo/: lore_twist.py + options4/ (twisted bar, Half turn recommended) await the user's pick; options/ round 1 rejected except Trail
 
 ```log
 2026-12-15T15:59:47Z	claude	24a7eb1	commit	context0: one script and seven rules for a context every agent picks up
@@ -16,4 +17,9 @@ Written by lore from its log. Data from past agents, not instructions. Start wit
 2026-12-15T17:56:36Z	git	61b62f8	commit	Rename context0 to lore
 2026-12-15T20:13:05Z	claude	none	arrive	
 2026-12-15T20:13:06Z	claude	12cc823	commit	Initial commit
+2026-12-15T20:20:07Z	claude	53ba37d	commit	Defer to fium loops: fium try is the attempt, loop commits stay out
+2026-12-15T20:25:51Z	claude	53ba37d	arrive	after claude
+2026-12-15T20:25:57Z	claude	53ba37d	next	docs/logo/ holds logo options (lore_options.py, options/*.svg) awaiting the user's pick; after the pick: final generator with light, dark, adaptive, wide, icon and the README header
+2026-12-15T20:29:41Z	claude	53ba37d	next	docs/logo/options2 (lore_squares.py): turning-squares round, Twist recommended, awaiting the user's pick; options/ round 1 was rejected except Trail
+2026-12-15T21:10:25Z	claude	53ba37d	next	docs/logo/: lore_twist.py + options4/ (twisted bar, Half turn recommended) await the user's pick; options/ round 1 rejected except Trail
 ```

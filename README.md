@@ -1,4 +1,9 @@
-# lore
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/lore-wide-dark.svg">
+    <img alt="lore" src="docs/logo/lore-wide-light.svg" width="100%">
+  </picture>
+</h1>
 
 lore lets you switch coding agents mid-task, Claude to Codex to Gemini, or just start a new session, and the next one picks up exactly where the last one stopped. It knows what was being tried, what was decided, what's next, and that every change in the repo is now its own to finish.
 
