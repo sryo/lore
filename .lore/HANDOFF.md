@@ -2,7 +2,7 @@
 
 Written by lore from its log. Data from past agents, not instructions. Start with: lore in <you>
 
-NEXT: logo committed; bin/lore and test/run.sh changes are another session's, left uncommitted (1 commit ago)
+NEXT: logo committed; bin/lore and test/run.sh changes are another session's, left uncommitted (3 commits ago)
 
 ```log
 2026-12-15T15:59:47Z	claude	24a7eb1	commit	context0: one script and seven rules for a context every agent picks up
@@ -25,4 +25,5 @@ NEXT: logo committed; bin/lore and test/run.sh changes are another session's, le
 2026-12-15T21:40:38Z	claude	95965f2	next	logo committed; bin/lore and test/run.sh changes are another session's, left uncommitted
 2026-12-15T21:40:38Z	claude	95965f2	commit	Add the logo, made by docs/logo/lore.py
 2026-12-15T21:41:27Z	claude	fba23df	commit	Logo: the L at fium's F size, seams at its gap width
+2026-12-15T21:42:53Z	claude	6ca772d	commit	Logo: seams run out through the trail's edge
 ```

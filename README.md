@@ -22,14 +22,19 @@ Agents type these, as `.lore/lore …`; you rarely do.
 | `lore in claude` | Starts a session: what you own now, the goal, the next step, an interrupted try, recent notes |
 | `lore note try "cache the parser"` | Says what you're about to do, before doing it |
 | `lore note decide\|dead\|did\|goal\|next "…"` | Keeps a decision, a dead end, progress, the goal or the next step |
+| `lore note learn "… see src/x.c:42"` | Keeps a lesson, with its proof: a SHA, a file:line or a command |
+| `lore stale 3f9aac0 "we moved to awk"` | Retires a note that no longer holds; the log keeps it |
+| `lore digest` | Lists notes that scrolled out of view, so their lessons get written before they're forgotten |
 | `lore keep "parser 30% faster"` | Keeps the change and commits it |
 | `lore drop "slower, cache misses"` | Throws the change away, keeps why |
 | `lore log` | The whole history |
 
-The history survives a hard reset, so it fits try, measure, keep-or-drop loops like [fium](https://github.com/sryo/fium)'s: every attempt and why it was dropped stays on record, and no agent retries a dead end blind.
+Decisions, dead ends and lessons stay on screen however old they get, each with how many commits ago it was written and a flag when a file or commit it cites is gone. The rest scrolls away, and `lore in` asks for a digest before it does.
+
+The history survives a hard reset, so it fits try, measure, keep-or-drop loops like [fium](https://github.com/sryo/fium)'s: every attempt and why it was dropped stays on record, and no agent retries a dead end blind. `fium learn` reads lore's dead ends too, from every vendor, beside Claude's transcripts.
 
 ## Works with
 Any agent that reads `AGENTS.md` and runs shell commands: Claude Code, Codex, Gemini CLI, Cursor. Each commit carries `.lore/HANDOFF.md`, so a fresh clone or a cloud agent starts from the same place.
 
 ## Known gaps
-On a fresh clone you get the last 30 notes, not the whole history.
+On a fresh clone you get the goal, the next step, every pinned note and the last 30 notes, not the whole history.

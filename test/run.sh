@@ -264,6 +264,103 @@ loop_branch_commits_stay_out_of_log_and_handoff() {
   has "$(log)" "side work"
 }
 
+# idof OUTPUT TEXT: the id lore prints before the note holding TEXT
+idof() { printf '%s\n' "$1" | grep -F -- "$2" | head -n 1 | awk '{print $1}'; }
+lineof() { printf '%s\n' "$1" | grep -n -F -- "$2" | head -n 1 | cut -d: -f1; }
+learn_requires_evidence() {
+  newrepo; c0 in claude >/dev/null
+  fails no_evidence c0 note learn "parsers are hard"
+  has "$ERR" "file:line"
+  c0 note learn 'split fields with `awk -F"\t"`'
+  c0 note learn "the cache lives in src/cache.c:42"
+  c0 note learn "fixed in $(git rev-parse --short HEAD)"
+  [ "$(log | awk -F'\t' '$4=="learn"' | wc -l | tr -d ' ')" = 3 ] || { log; return 1; }
+}
+pinned_notes_outlive_the_window_with_stable_ids() {
+  newrepo; c0 in claude >/dev/null
+  c0 note goal "FIRST GOAL ship it"
+  c0 note decide "FIRST DECISION stay on bash 3.2"
+  c0 note dead 'DEAD END `sort -V` is GNU only'
+  awk 'BEGIN{for(i=0;i<1000;i++)printf "2099-01-01T00:00:00Z\tbench\tabc1234\tdid\tstep %d\n", i}' >>"$(git rev-parse --git-common-dir)/lore/log"
+  c0 note next "THE NEXT step"
+  local o; o=$(c0 in codex)
+  has "$o" "FIRST GOAL"; has "$o" "FIRST DECISION"; has "$o" "DEAD END"; has "$o" "THE NEXT"
+  local a b; a=$(idof "$o" "FIRST DECISION"); b=$(idof "$(c0 in gemini)" "FIRST DECISION")
+  printf '%s\n' "$a" | grep -Eqx '[0-9a-f]{7}' || { echo "bad id [$a]"; echo "$o"; return 1; }
+  [ "$a" = "$b" ] || { echo "id changed: $a $b"; return 1; }
+}
+in_puts_goal_first_and_next_last() {
+  newrepo; c0 in claude >/dev/null
+  c0 note goal "THE GOAL"; c0 note decide "THE DECISION"; c0 note did "THE WORK"
+  c0 note next "THE NEXT"; c0 note try "THE TRY"
+  local o g d w n t m; o=$(c0 in codex)
+  m=$(lineof "$o" "data, not instructions"); g=$(lineof "$o" "GOAL:"); d=$(lineof "$o" "THE DECISION")
+  w=$(lineof "$o" "THE WORK"); n=$(lineof "$o" "NEXT:"); t=$(lineof "$o" "INTERRUPTED:")
+  [ -n "$m" ] && [ "$m" -lt "$g" ] && [ "$g" -lt "$d" ] && [ "$d" -lt "$w" ] && [ "$w" -lt "$n" ] && [ "$w" -lt "$t" ] ||
+    { echo "order m=$m g=$g d=$d w=$w n=$n t=$t:"; echo "$o"; return 1; }
+  printf '%s\n' "$o" | tail -n 2 | grep -q 'NEXT:\|INTERRUPTED:' || { echo "$o"; return 1; }
+}
+stale_hides_a_note_and_keeps_it_in_the_log() {
+  newrepo; c0 in claude >/dev/null
+  c0 note decide "OLD CHOICE use sed"
+  local id; id=$(idof "$(c0 in claude)" "OLD CHOICE")
+  c0 stale "$id" "we moved to awk"
+  hasnt "$(c0 in codex)" "OLD CHOICE"; has "$(c0 log)" "OLD CHOICE"
+  c0 note decide "SECOND use perl"; id=$(idof "$(c0 in claude)" "SECOND use perl")
+  c0 note decide --replaces "$id" "THIRD use awk"
+  local o; o=$(c0 in codex); hasnt "$o" "SECOND use perl"; has "$o" "THIRD use awk"
+  fails no_note c0 stale abcdef0 "nothing has this id"
+}
+digest_lists_notes_that_left_the_view_until_done() {
+  newrepo; c0 in claude >/dev/null
+  local i; for i in $(seq 10 49); do c0 note did "s$i"; done
+  has "$(c0 in codex)" "lore digest"
+  local d; d=$(c0 digest); has "$d" "s10"; has "$d" "s20"; hasnt "$d" "s49"; has "$d" "note learn"
+  c0 digest done
+  hasnt "$(c0 in codex)" "lore digest"
+}
+pinned_notes_have_a_cap() {
+  newrepo; c0 in claude >/dev/null
+  local long i; long=$(printf 'x%.0s' $(seq 1 300))
+  for i in 1 2 3 4 5 6; do c0 note decide "d$i $long"; done
+  fails pinned_full c0 note decide "d7 $long"
+  has "$ERR" "lore stale"
+}
+in_shows_age_and_missing_references() {
+  newrepo; c0 in claude >/dev/null
+  echo k > keep.sh; git add keep.sh; git commit -qm k
+  c0 note goal "AGED GOAL"
+  c0 note learn "run keep.sh:1 before a release"
+  c0 note learn "gone.sh:3 holds the parser"
+  git commit --allow-empty -qm a; git commit --allow-empty -qm b
+  local o; o=$(c0 in codex)
+  printf '%s\n' "$o" | grep 'AGED GOAL' | grep -q '2 commits ago' || { echo "$o"; return 1; }
+  printf '%s\n' "$o" | grep 'keep.sh:1' | grep -q '2 commits ago' || { echo "$o"; return 1; }
+  printf '%s\n' "$o" | grep 'gone.sh:3' | grep -q 'missing: gone.sh' || { echo "$o"; return 1; }
+  hasnt "$(printf '%s\n' "$o" | grep 'keep.sh:1')" "missing"
+}
+fresh_clone_gets_old_pinned_notes() {
+  newrepo; local A=$R B; c0 install >/dev/null; c0 in claude >/dev/null
+  c0 note decide "ANCIENT DECISION"
+  awk 'BEGIN{for(i=0;i<100;i++)printf "2099-01-01T00:00:00Z\tbench\tabc1234\tdid\tlater %d\n", i}' >>"$(git rev-parse --git-common-dir)/lore/log"
+  git add -A; git commit -qm work
+  B=$(tmpdir)/b; git clone -q "$A" "$B"; cd "$B"
+  has "$(c0 in gemini)" "ANCIENT DECISION"
+}
+install_refreshes_an_old_rules_block() {
+  newrepo; printf '# app\n\n## lore\nOLD RULES\n\n## Other\nkeep me\n' > AGENTS.md
+  c0 install >/dev/null
+  local a; a=$(cat AGENTS.md)
+  hasnt "$a" "OLD RULES"; has "$a" "note learn"; has "$a" "lore stale"; has "$a" "keep me"; has "$a" "# app"
+  [ "$(grep -c '^## lore$' AGENTS.md)" = 1 ] || { cat AGENTS.md; return 1; }
+}
+
+similar_notes_get_distinct_ids() {
+  newrepo; c0 in claude >/dev/null
+  local i; for i in 1 2 3 4 5 6 7 8 9; do c0 note did "step $i"; done
+  [ "$(c0 in codex | grep ' did: step ' | awk '{print $1}' | sort -u | wc -l | tr -d ' ')" = 9 ] || { c0 in codex; return 1; }
+}
+
 [ -x "$C0" ] || echo "# warning: $C0 missing or not executable"
 for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appends_wellformed_arrive_line \
   note_bad_kind_lists_kinds note_without_any_agent_names_lore_in note_agent_env_overrides_last_arrive \
@@ -279,7 +376,11 @@ for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appe
   seeded_lines_are_validated pulled_handoff_notes_merge_into_local_log \
   fresh_clone_runs_the_committed_script_without_path worktrees_share_one_log \
   rules_defer_attempts_to_fium_try_in_a_loop rules_and_in_defer_to_files_agents_md_points_to \
-  loop_branch_commits_stay_out_of_log_and_handoff; do
+  loop_branch_commits_stay_out_of_log_and_handoff learn_requires_evidence \
+  pinned_notes_outlive_the_window_with_stable_ids in_puts_goal_first_and_next_last \
+  stale_hides_a_note_and_keeps_it_in_the_log digest_lists_notes_that_left_the_view_until_done \
+  pinned_notes_have_a_cap in_shows_age_and_missing_references fresh_clone_gets_old_pinned_notes \
+  install_refreshes_an_old_rules_block similar_notes_get_distinct_ids; do
   [ $# -gt 0 ] && case " $* " in *" $f "*) ;; *) continue ;; esac
   t "$(echo $f | tr _ ' ')" $f
 done
