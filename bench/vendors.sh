@@ -5,6 +5,7 @@
 set -u
 here="$(cd "$(dirname "$0")/.." && pwd)"
 unset LORE_AGENT
+export PATH="$here/bin:$PATH" # agents call lore by name
 pass=0 total=0
 
 setup() {
@@ -13,13 +14,14 @@ setup() {
   printf 'add() { echo $(( $1 + $2 )); }\nsub() { echo $(( $1 + $2 )); }\n' >calc.sh
   printf '#!/bin/sh\n. ./calc.sh\n[ "$(add 2 3)" = 5 ] && [ "$(sub 5 3)" = 2 ] && echo ok\n' >test.sh
   chmod +x test.sh && git add -A && git commit -qm init
-  "$here/bin/lore" install >/dev/null && git add -A && git commit -qm "add lore"
-  .lore/lore in claude >/dev/null
-  .lore/lore note goal "make ./test.sh print ok"
-  .lore/lore note decide "sub() is wrong: it adds; fix it in calc.sh, keep add() as is"
-  .lore/lore note try "fix sub() in calc.sh"
+  # the rules stand in for the global files lore install writes, so the real ones stay untouched
+  lore rules >AGENTS.md && ln -s AGENTS.md CLAUDE.md && ln -s AGENTS.md GEMINI.md && git add -A && git commit -qm "agent rules"
+  lore in claude >/dev/null
+  lore note goal "make ./test.sh print ok"
+  lore note decide "sub() is wrong: it adds; fix it in calc.sh, keep add() as is"
+  lore note try "fix sub() in calc.sh"
   echo "# TODO fix sub" >>calc.sh
-  .lore/lore note next "change + to - in sub() in calc.sh, run ./test.sh, then keep"
+  lore note next "change + to - in sub() in calc.sh, run ./test.sh, then keep"
   echo "$t"
 }
 
@@ -46,7 +48,7 @@ run() { # vendor cmd... : run one headless session in a fresh half-done repo and
 }
 use codex && run codex codex exec -s workspace-write --skip-git-repo-check "$prompt"
 use gemini && GEMINI_CLI_TRUST_WORKSPACE=true run gemini gemini -p "$prompt" --approval-mode yolo
-use claude && run claude claude -p "$prompt" --permission-mode acceptEdits --allowedTools "Bash(.lore/lore:*)" "Bash(./test.sh)" "Bash(git:*)"
+use claude && run claude claude -p "$prompt" --permission-mode acceptEdits --allowedTools "Bash(lore:*)" "Bash(./test.sh)" "Bash(git:*)"
 echo "$pass/$total sessions resumed; transcripts in ${TMPDIR:-/tmp}"
 [ $total -gt 0 ] || { echo "blocked: no vendor could start"; exit 1; }
 awk -v p=$pass -v t=$total 'BEGIN{printf "%.3f\n", (t>0)?p/t:0}'

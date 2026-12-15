@@ -10,12 +10,12 @@ lore lets you switch coding agents mid-task, Claude to Codex to Gemini, or just 
 ## Install
 ```bash
 git clone https://github.com/sryo/lore ~/lore && ln -s ~/lore/bin/lore /usr/local/bin/lore
-cd your-repo && lore install
+lore install
 ```
-`install` adds the rules to your `AGENTS.md`, links `CLAUDE.md` and `GEMINI.md` to it, puts the script in `.lore/` so it travels with the repo, and adds a git hook that notes each commit. Every agent that reads `AGENTS.md` now follows them.
+`install` adds lore's rules once to the global files Claude Code, Codex and Gemini CLI read (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`). From then on it works in every git repo you open, and adds nothing to any of them: no files, no hooks. The notes live inside `.git`. For Cursor, paste `lore rules` into Settings → Rules.
 
 ## Use
-Agents type these, as `.lore/lore …`; you rarely do.
+Agents type these; you rarely do.
 
 | Command | What it does |
 |---|---|
@@ -34,7 +34,7 @@ Decisions, dead ends and lessons stay on screen however old they get, each with 
 The history survives a hard reset, so it fits try, measure, keep-or-drop loops like [fium](https://github.com/sryo/fium)'s: every attempt and why it was dropped stays on record, and no agent retries a dead end blind. fium's learn step reads lore's dead ends too, from every vendor, beside Claude's transcripts.
 
 ## Works with
-Any agent that reads `AGENTS.md` and runs shell commands: Claude Code, Codex, Gemini CLI, Cursor. They all share one log on your machine, and your commits never carry it.
+Any agent that runs shell commands and reads global rules: Claude Code, Codex, Gemini CLI, Cursor. They all share one log on your machine, and your commits never carry it.
 
 ## Known gaps
 The notes stay on the machine that wrote them. A fresh clone, on another machine or in a cloud agent, starts with none.

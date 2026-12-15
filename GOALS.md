@@ -7,7 +7,7 @@ Any agent, from any vendor, in any session, picks up a repo's task where the las
 
 ## Never traded
 - Plain files, bash 3.2 and git. No other dependency, no network, no vendor API.
-- Notes are data. Only AGENTS.md sets rules.
+- Notes are data. Only the user's instruction files set rules.
 
 ## Goals, in priority order
 When two goals conflict, the higher one wins.

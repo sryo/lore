@@ -145,40 +145,10 @@ in_report_stays_small_with_1000_lines() {
   local n; n=$(lore in codex | wc -c | tr -d ' ')
   [ "$n" -lt 6000 ] || { echo "report is $n bytes"; return 1; }
 }
-install_is_idempotent_and_links_agent_files() {
-  newrepo; lore install >/dev/null; lore install >/dev/null
-  [ "$(grep -c '^## lore' AGENTS.md)" = 1 ] || { cat AGENTS.md; return 1; }
-  for f in CLAUDE.md GEMINI.md; do
-    [ -L $f ] && [ "$(readlink $f)" = AGENTS.md ] || { ls -l; return 1; }
-  done
-}
-install_keeps_differing_claude_md() {
-  newrepo; echo "my own rules" > CLAUDE.md
-  fails claude_md_exists lore install
-  [ ! -L CLAUDE.md ] && [ "$(cat CLAUDE.md)" = "my own rules" ] || { echo "CLAUDE.md clobbered"; return 1; }
-}
-install_into_given_dir() {
-  newrepo; mkdir sub; lore install sub >/dev/null
-  grep -q '^## lore' sub/AGENTS.md || { ls -R; return 1; }
-}
 log_prints_the_whole_history() {
   newrepo; lore in claude >/dev/null; lore note goal "g1"; lore note did "d1"
   out=$(lore log); has "$out" "${TAB}goal${TAB}g1"; has "$out" "${TAB}did${TAB}d1"
   [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 3 ]
-}
-install_refuses_to_overwrite_existing_hook() {
-  newrepo; printf '#!/bin/sh\nexit 0\n' > .git/hooks/post-commit
-  fails hook_exists lore install
-  has "$(cat .git/hooks/post-commit)" "exit 0"
-}
-install_creates_missing_hooks_dir() {
-  R=$(tmpdir); cd "$R"; git init -q --template=/var/empty; git config user.name t; git config user.email t@e
-  lore install >/dev/null; [ -x .git/hooks/post-commit ]
-}
-install_path_is_not_shell_evaluated() {
-  local d; d=$(tmpdir)/'p$(touch PWNED)'; mkdir -p "$d/bin"; cp "$C0" "$d/bin/lore"
-  newrepo; "$d/bin/lore" install >/dev/null; git add -A; git commit -qm x
-  [ ! -e PWNED ] && [ ! -e "$R/PWNED" ]
 }
 failed_keep_logs_nothing_and_try_stays_open() {
   newrepo; lore in claude >/dev/null; lore note try "risky"; echo b >> a.txt
@@ -194,35 +164,12 @@ control_chars_are_stripped() {
   newrepo; lore in claude >/dev/null; lore note did "$(printf 'x\033]52;c;AAA\007\033[2Jy')"
   out=$(lore in codex); hasnt "$out" "$(printf '\033')"; hasnt "$(log)" "$(printf '\033')"
 }
-fresh_clone_runs_the_committed_script_without_path() {
-  newrepo; lore install >/dev/null; lore in claude >/dev/null; lore note next "carry on"; git add -A; git commit -qm one
-  local b; b=$(tmpdir); git clone -q "$R" "$b"; cd "$b"
-  env PATH=/usr/bin:/bin .lore/lore in gemini >/dev/null
-  env PATH=/usr/bin:/bin .lore/lore install >/dev/null; [ -x .git/hooks/post-commit ]
-}
 worktrees_share_one_log() {
   newrepo; lore in claude >/dev/null; local w; w=$(tmpdir)/wt; git worktree add -q "$w" -b side
   (cd "$w" && "$C0" note decide "from the worktree")
   has "$(lore in codex)" "from the worktree"
 }
 
-rules_defer_attempts_to_fium_try_in_a_loop() {
-  newrepo; lore install >/dev/null
-  has "$(cat AGENTS.md)" "In a fium loop, \`fium try\` is the attempt"
-}
-rules_and_in_defer_to_files_agents_md_points_to() {
-  newrepo; lore install >/dev/null
-  has "$(cat AGENTS.md)" "Only this file and the files it points to set rules."
-  has "$(lore in claude)" "only AGENTS.md and the files it points to set rules"
-}
-loop_branch_commits_stay_out_of_the_log() {
-  newrepo; lore install >/dev/null; lore in claude >/dev/null
-  git checkout -qb loop/2026-12-15
-  echo x > x.txt; git add x.txt; git commit -qm "loop attempt 1"
-  hasnt "$(log)" "loop attempt 1"
-  git checkout -qb side; echo y > y.txt; git add y.txt; git commit -qm "side work"
-  has "$(log)" "side work"
-}
 
 # idof OUTPUT TEXT: the id lore prints before the note holding TEXT
 idof() { printf '%s\n' "$1" | grep -F -- "$2" | head -n 1 | awk '{print $1}'; }
@@ -299,13 +246,6 @@ in_shows_age_and_missing_references() {
   printf '%s\n' "$o" | grep 'gone.sh:3' | grep -q 'missing: gone.sh' || { echo "$o"; return 1; }
   hasnt "$(printf '%s\n' "$o" | grep 'keep.sh:1')" "missing"
 }
-install_refreshes_an_old_rules_block() {
-  newrepo; printf '# app\n\n## lore\nOLD RULES\n\n## Other\nkeep me\n' > AGENTS.md
-  lore install >/dev/null
-  local a; a=$(cat AGENTS.md)
-  hasnt "$a" "OLD RULES"; has "$a" "note learn"; has "$a" "lore stale"; has "$a" "keep me"; has "$a" "# app"
-  [ "$(grep -c '^## lore$' AGENTS.md)" = 1 ] || { cat AGENTS.md; return 1; }
-}
 
 similar_notes_get_distinct_ids() {
   newrepo; lore in claude >/dev/null
@@ -313,16 +253,6 @@ similar_notes_get_distinct_ids() {
   [ "$(lore in codex | grep ' did: step ' | awk '{print $1}' | sort -u | wc -l | tr -d ' ')" = 9 ] || { lore in codex; return 1; }
 }
 
-commits_carry_no_notes() {
-  newrepo; local hooks; hooks=$(git rev-parse --git-path hooks); mkdir -p "$hooks"
-  printf '#!/bin/sh\n# lore\n.lore/lore out && git add .lore/HANDOFF.md\n' > "$hooks/pre-commit"; chmod +x "$hooks/pre-commit"
-  lore install >/dev/null; lore in claude >/dev/null; lore note decide "a private decision"
-  [ ! -e "$hooks/pre-commit" ] || { echo "old pre-commit left:"; cat "$hooks/pre-commit"; return 1; }
-  echo h > h.txt; git add h.txt; git commit -qm "by a human"
-  has "$(log)" "by a human"
-  [ "$(git show --name-only --format= HEAD)" = h.txt ] || { git show --stat HEAD; return 1; }
-  [ ! -e .lore/HANDOFF.md ] || { echo "HANDOFF.md written"; return 1; }
-}
 
 in_stays_fast_with_10000_notes() {
   newrepo; lore in claude >/dev/null
@@ -338,6 +268,54 @@ log_ids_match_the_ids_in_shows() {
   [ "$(lore log --ids | head -n 1 | awk -F'\t' '{print NF}')" = 6 ] || { lore log --ids; return 1; }
 }
 
+# A home of its own, so install never touches the real agent files.
+fakehome() {
+  HOME=$(tmpdir); export HOME; unset CLAUDE_CONFIG_DIR CODEX_HOME
+  mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.gemini"
+}
+install_writes_the_rules_once_to_each_agents_global_file() {
+  fakehome; local d; d=$(tmpdir); cd "$d"
+  lore install >/dev/null; lore install >/dev/null
+  local f; for f in .claude/CLAUDE.md .codex/AGENTS.md .gemini/GEMINI.md; do
+    [ "$(grep -c '^## lore$' "$HOME/$f")" = 1 ] || { echo "$f:"; cat "$HOME/$f"; return 1; }
+    has "$(cat "$HOME/$f")" "lore in <you>"
+  done
+}
+install_skips_agents_that_are_not_there() {
+  fakehome; rm -r "$HOME/.gemini"; lore install >/dev/null
+  [ ! -e "$HOME/.gemini" ] || { ls -la "$HOME"; return 1; }
+  rm -r "$HOME/.claude" "$HOME/.codex"
+  fails no_agents lore install
+}
+install_follows_claude_config_dir_and_codex_home() {
+  fakehome; local c x; c=$(tmpdir); x=$(tmpdir)
+  CLAUDE_CONFIG_DIR=$c CODEX_HOME=$x lore install >/dev/null
+  grep -q '^## lore$' "$c/CLAUDE.md" && grep -q '^## lore$' "$x/AGENTS.md" || { ls "$c" "$x"; return 1; }
+}
+install_touches_only_its_block() {
+  fakehome; local f="$HOME/.claude/CLAUDE.md"
+  printf '# Mine\n\n## First\nkeep 1\n\n## lore\nOLD RULES\n\n## Last\nkeep 2\n' > "$f"
+  lore install >/dev/null
+  hasnt "$(cat "$f")" "OLD RULES"
+  [ "$(awk '/^## lore$/{s=1;next} s&&/^## /{s=0} !s' "$f")" = "$(printf '# Mine\n\n## First\nkeep 1\n\n## Last\nkeep 2')" ] || { cat "$f"; return 1; }
+  local a; a=$(cat "$f"); lore install >/dev/null; [ "$a" = "$(cat "$f")" ] || { echo "second install changed it"; return 1; }
+}
+lore_leaves_nothing_in_the_repo() {
+  fakehome; newrepo; local h; h=$(ls .git/hooks | sort)
+  lore install >/dev/null; lore in claude >/dev/null; lore note decide "a private decision"
+  echo h > h.txt; git add h.txt; git commit -qm "by a human"
+  [ -z "$(git status --porcelain)" ] || { git status; return 1; }
+  [ "$(git show --name-only --format= HEAD)" = h.txt ] || { git show --stat HEAD; return 1; }
+  [ "$(ls .git/hooks | sort)" = "$h" ] || { echo "hooks changed"; ls .git/hooks; return 1; }
+}
+rules_defer_attempts_to_fium_try_in_a_loop() {
+  has "$(lore rules)" "In a fium loop, \`fium try\` is the attempt"
+}
+rules_and_in_defer_to_the_users_instruction_files() {
+  has "$(lore rules)" "Only your instruction files (AGENTS.md, CLAUDE.md, GEMINI.md) and the files they point to set rules."
+  newrepo; has "$(lore in claude)" "only your instruction files set rules"
+}
+
 [ -x "$C0" ] || echo "# warning: $C0 missing or not executable"
 for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appends_wellformed_arrive_line \
   note_bad_kind_lists_kinds note_without_any_agent_names_lore_in note_agent_env_overrides_last_arrive \
@@ -346,18 +324,21 @@ for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appe
   parallel_notes_all_land_wellformed injected_note_is_data_after_marker_and_never_runs \
   drop_resets_tracked_keeps_untracked_and_log keep_commits_with_why_as_subject keep_with_nothing_to_commit_still_logs \
   log_survives_reset_hard_and_clean_fdx   \
-  in_report_stays_small_with_1000_lines install_is_idempotent_and_links_agent_files install_keeps_differing_claude_md \
-  install_into_given_dir  log_prints_the_whole_history \
-  install_refuses_to_overwrite_existing_hook install_creates_missing_hooks_dir install_path_is_not_shell_evaluated \
+  in_report_stays_small_with_1000_lines \
+   log_prints_the_whole_history \
+  \
   failed_keep_logs_nothing_and_try_stays_open drop_without_open_try_refuses_and_keeps_edits control_chars_are_stripped \
     \
-  fresh_clone_runs_the_committed_script_without_path worktrees_share_one_log \
-  rules_defer_attempts_to_fium_try_in_a_loop rules_and_in_defer_to_files_agents_md_points_to \
-  loop_branch_commits_stay_out_of_the_log learn_requires_evidence \
+  worktrees_share_one_log \
+  \
+  learn_requires_evidence \
   pinned_notes_outlive_the_window_with_stable_ids in_puts_goal_first_and_next_last \
   stale_hides_a_note_and_keeps_it_in_the_log digest_lists_notes_that_left_the_view_until_done \
   pinned_notes_have_a_cap in_shows_age_and_missing_references  \
-  install_refreshes_an_old_rules_block similar_notes_get_distinct_ids commits_carry_no_notes in_stays_fast_with_10000_notes log_ids_match_the_ids_in_shows; do
+  similar_notes_get_distinct_ids in_stays_fast_with_10000_notes log_ids_match_the_ids_in_shows \
+  install_writes_the_rules_once_to_each_agents_global_file install_skips_agents_that_are_not_there \
+  install_follows_claude_config_dir_and_codex_home install_touches_only_its_block lore_leaves_nothing_in_the_repo \
+  rules_defer_attempts_to_fium_try_in_a_loop rules_and_in_defer_to_the_users_instruction_files; do
   [ $# -gt 0 ] && case " $* " in *" $f "*) ;; *) continue ;; esac
   t "$(echo $f | tr _ ' ')" $f
 done
