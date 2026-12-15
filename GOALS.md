@@ -20,9 +20,9 @@ When two goals conflict, the higher one wins.
 ## How we know
 | Goal | Metric | Where | Run |
 |---|---|---|---|
-| 1 | test pass rate: `lore in`, `lore note`, `lore stale`, `lore digest`, `lore keep`, `lore drop`, `lore log`, a fresh clone, a decision from the first of 1000 notes | `test/run.sh` | `bench/run.sh` |
+| 1 | test pass rate: `lore in`, `lore note`, `lore stale`, `lore digest`, `lore keep`, `lore drop`, `lore log`, a fresh clone, a decision from the first of 1000 notes | `test/run.sh` | `test/run.sh` |
 | 1 | a real Codex, Gemini or fresh Claude session resumes a half-done task | `bench/vendors.sh` | costly: `bench/vendors.sh` |
-| 2 | test pass rate: the log after `git reset`, `git clean -fdx`, 20 parallel writers | `test/run.sh` | `bench/run.sh` |
+| 2 | test pass rate: the log after `git reset`, `git clean -fdx`, 20 parallel writers | `test/run.sh` | `test/run.sh` |
 | 1 | of goal, oldest decision, a dead end and next, how many `lore in` still shows after 1000 notes | `bench/run.sh` probes | `bench/run.sh` |
 | 3 | bytes `lore in` prints after 1000 notes | `bench/run.sh` | `bench/run.sh` |
 | 4 | lines of code in `bin/lore` | `bench/run.sh` | `bench/run.sh` |
