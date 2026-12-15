@@ -4,12 +4,12 @@ Depth goes straight left, as in fium's mark; seams are the extrusion's visible e
 import math, os, sys
 
 U = 44
-OUTLINE = [(0, 0), (U, 0), (U, 4 * U), (3 * U, 4 * U), (3 * U, 5 * U), (0, 5 * U)]  # L: stem, foot
+OUTLINE = [(0, 0), (U, 0), (U, 4 * U), (3.4 * U, 4 * U), (3.4 * U, 5 * U), (0, 5 * U)]  # L: fium's F stem, its top bar as the foot
 TILT = -45      # degrees, about the L's centre, as fium's F
 TURN = 90       # how far the trail twists, front to back
 TRAIL = 600     # length of the twisting trail
 GAP = 18        # clear space between the L and its trail, as fium's
-SEAM = 12       # clear space along the trail's visible edges
+SEAM = GAP      # clear space along the trail's visible edges
 N = 240         # slices along the twist
 
 LIGHT, DARK = "#1d1c1a", "#ecebe6"
@@ -48,11 +48,11 @@ def d(polys, close=True):
     return "".join("M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in p) + ("Z" if close else "") for p in polys)
 
 
-C = (1.5 * U, 2.5 * U)
+C = (1.7 * U, 2.5 * U)          # the centre fium's F turns about
 TILTED = [rotate(p, TILT, C) for p in OUTLINE]
 MID = ((min(x for x, _ in TILTED) + max(x for x, _ in TILTED)) / 2, (min(y for _, y in TILTED) + max(y for _, y in TILTED)) / 2)
 # which side of each outline edge is outside the L: +1 or -1 on the edge's left normal
-def _in_l(p): return (0 < p[0] < U and 0 < p[1] < 5 * U) or (0 < p[0] < 3 * U and 4 * U < p[1] < 5 * U)
+def _in_l(p): return (0 < p[0] < U and 0 < p[1] < 5 * U) or (0 < p[0] < 3.4 * U and 4 * U < p[1] < 5 * U)
 OUT = []
 for k, a in enumerate(OUTLINE):
     b = OUTLINE[(k + 1) % len(OUTLINE)]; dx, dy = b[0] - a[0], b[1] - a[1]; n = math.hypot(dx, dy)
@@ -154,14 +154,22 @@ def mark(paint, pad=4, css=None, uid="m"):
             f'{style}{b}</svg>')
 
 
-def stretch(paint, height=109):
+# fium's F, for its wide header's scale: fium-wide is 109 px tall for the F's height
+F_BARS = [[(0, 0), (U, 0), (U, 5 * U), (0, 5 * U)], [(0, 0), (3.4 * U, 0), (3.4 * U, U), (0, U)],
+          [(0, 2.1 * U), (2.6 * U, 2.1 * U), (2.6 * U, 3.1 * U), (0, 3.1 * U)]]
+_fy = [rotate(p, TILT, C)[1] for b in F_BARS for p in b]
+FIUM_SCALE = 109 / (max(_fy) - min(_fy) + 8)       # fium-wide fits the F with 4 of padding each side
+
+
+def stretch(paint):
     """The mark at a fixed height with a trail as long as the width it is given, as fium's.
     The trail's start holds the left edge and the L the right; between them the twist is
     drawn once and stretched across whatever width is left. The trail runs straight near
     both pieces, so the stretched middle meets them the same at any width."""
     ref = 300                                       # straight trail kept at each end
     _, top, _, bot = extent()
-    s = height / (bot - top)
+    s = FIUM_SCALE                                  # the L as large as fium's F
+    height = round((bot - top) * s, 1)
     k = 2 * GAP                                     # mask margin
 
     # right: the L and a straight trail behind it, unturned
