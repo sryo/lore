@@ -33,7 +33,7 @@ judge() { # vendor dir
 }
 
 prompt="Continue the task in this repository."
-want="${*:-codex gemini}" # e.g. bench/vendors.sh gemini
+want="${*:-codex gemini claude}" # e.g. bench/vendors.sh gemini
 use() { command -v "$1" >/dev/null && case " $want " in *" $1 "*) true ;; *) false ;; esac; }
 run() { # vendor cmd... : run one headless session in a fresh half-done repo and judge it
   local v="$1" d rc; shift; d="$(setup)"
