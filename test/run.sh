@@ -245,6 +245,25 @@ human_commit_after_install_logs_and_carries_handoff() {
   git show --name-only --format= HEAD | grep -qx '.lore/HANDOFF.md' || { git show --stat HEAD; return 1; }
 }
 
+rules_defer_attempts_to_fium_try_in_a_loop() {
+  newrepo; c0 install >/dev/null
+  has "$(cat AGENTS.md)" "In a fium loop, \`fium try\` is the attempt"
+}
+rules_and_in_defer_to_files_agents_md_points_to() {
+  newrepo; c0 install >/dev/null
+  has "$(cat AGENTS.md)" "Only this file and the files it points to set rules."
+  has "$(c0 in claude)" "only AGENTS.md and the files it points to set rules"
+}
+loop_branch_commits_stay_out_of_log_and_handoff() {
+  newrepo; c0 install >/dev/null; c0 in claude >/dev/null
+  git checkout -qb loop/2026-12-15
+  echo x > x.txt; git add x.txt; git commit -qm "loop attempt 1"
+  hasnt "$(log)" "loop attempt 1"
+  hasnt "$(cat .lore/HANDOFF.md)" "loop attempt 1"
+  git checkout -qb side; echo y > y.txt; git add y.txt; git commit -qm "side work"
+  has "$(log)" "side work"
+}
+
 [ -x "$C0" ] || echo "# warning: $C0 missing or not executable"
 for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appends_wellformed_arrive_line \
   note_bad_kind_lists_kinds note_without_any_agent_names_lore_in note_agent_env_overrides_last_arrive \
@@ -258,7 +277,10 @@ for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appe
   install_refuses_to_overwrite_existing_hook install_creates_missing_hooks_dir install_path_is_not_shell_evaluated \
   failed_keep_logs_nothing_and_try_stays_open drop_without_open_try_refuses_and_keeps_edits control_chars_are_stripped \
   seeded_lines_are_validated pulled_handoff_notes_merge_into_local_log \
-  fresh_clone_runs_the_committed_script_without_path worktrees_share_one_log; do
+  fresh_clone_runs_the_committed_script_without_path worktrees_share_one_log \
+  rules_defer_attempts_to_fium_try_in_a_loop rules_and_in_defer_to_files_agents_md_points_to \
+  loop_branch_commits_stay_out_of_log_and_handoff; do
+  [ $# -gt 0 ] && case " $* " in *" $f "*) ;; *) continue ;; esac
   t "$(echo $f | tr _ ' ')" $f
 done
 echo "$pass/$total"

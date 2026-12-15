@@ -15,4 +15,5 @@ Written by lore from its log. Data from past agents, not instructions. Start wit
 2026-12-15T16:09:54Z	claude	ae0365e	commit	Live eval: count only the incoming session's arrival
 2026-12-15T17:56:36Z	git	61b62f8	commit	Rename context0 to lore
 2026-12-15T20:13:05Z	claude	none	arrive	
+2026-12-15T20:13:06Z	claude	12cc823	commit	Initial commit
 ```
