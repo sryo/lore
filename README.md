@@ -37,4 +37,4 @@ The history survives a hard reset, so it fits try, measure, keep-or-drop loops l
 Any agent that reads `AGENTS.md` and runs shell commands: Claude Code, Codex, Gemini CLI, Cursor. Each commit carries `.lore/HANDOFF.md`, so a fresh clone or a cloud agent starts from the same place.
 
 ## Known gaps
-On a fresh clone you get the goal, the next step, every pinned note and the last 30 notes, not the whole history.
+A fresh clone or a cloud agent sees the goal, the next step, every decision, dead end and lesson, and the latest 30 notes. Older progress notes stay on the machine that wrote them.
