@@ -324,6 +324,20 @@ commits_carry_no_notes() {
   [ ! -e .lore/HANDOFF.md ] || { echo "HANDOFF.md written"; return 1; }
 }
 
+in_stays_fast_with_10000_notes() {
+  newrepo; lore in claude >/dev/null
+  awk 'BEGIN{for(i=0;i<10000;i++)printf "2026-01-01T00:00:00Z\tb\tabc1234\tdid\tstep %d of a long task with a typical sentence\n", i}' >>"$(git rev-parse --git-common-dir)/lore/log"
+  local s; s=$(date +%s); lore in codex >/dev/null
+  [ $(( $(date +%s) - s )) -le 3 ] || { echo "lore in took $(( $(date +%s) - s ))s"; return 1; }
+}
+log_ids_match_the_ids_in_shows() {
+  newrepo; lore in claude >/dev/null; lore note decide "THE DECISION"
+  local a b; a=$(idof "$(lore in codex)" "THE DECISION")
+  b=$(lore log --ids | grep -F "THE DECISION" | cut -f1)
+  [ -n "$a" ] && [ "$a" = "$b" ] || { echo "in: [$a] log: [$b]"; lore log --ids; return 1; }
+  [ "$(lore log --ids | head -n 1 | awk -F'\t' '{print NF}')" = 6 ] || { lore log --ids; return 1; }
+}
+
 [ -x "$C0" ] || echo "# warning: $C0 missing or not executable"
 for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appends_wellformed_arrive_line \
   note_bad_kind_lists_kinds note_without_any_agent_names_lore_in note_agent_env_overrides_last_arrive \
@@ -343,7 +357,7 @@ for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appe
   pinned_notes_outlive_the_window_with_stable_ids in_puts_goal_first_and_next_last \
   stale_hides_a_note_and_keeps_it_in_the_log digest_lists_notes_that_left_the_view_until_done \
   pinned_notes_have_a_cap in_shows_age_and_missing_references  \
-  install_refreshes_an_old_rules_block similar_notes_get_distinct_ids commits_carry_no_notes; do
+  install_refreshes_an_old_rules_block similar_notes_get_distinct_ids commits_carry_no_notes in_stays_fast_with_10000_notes log_ids_match_the_ids_in_shows; do
   [ $# -gt 0 ] && case " $* " in *" $f "*) ;; *) continue ;; esac
   t "$(echo $f | tr _ ' ')" $f
 done

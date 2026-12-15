@@ -37,14 +37,16 @@ append() { # agent kind text...
 
 view() { sort -s -t "$TAB" -k1,1 "$LOG"; } # by time, so notes merged from a clone fall in place
 
-# A note's id is a djb2 hash of its log line, so every clone computes the same one.
-# live: "id<TAB>line" for every note no stale note has retired (never deleted, only hidden).
-live() {
-  [ -n "${LIVE+x}" ] || LIVE="$(view | LC_ALL=C awk 'BEGIN { FS = OFS = "\t"; for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i }
+# A note's id is a djb2 hash of its log line, so every clone computes the same one; other tools read them from log --ids.
+ids() { # "id<TAB>line" for every note, by time
+  view | LC_ALL=C awk 'BEGIN { FS = OFS = "\t"; for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i }
     { h = 5381; for (i = 1; i <= length($0); i++) h = (h * 33 + ord[substr($0, i, 1)]) % 4294967296
-      n++; L[n] = $0; I[n] = substr(sprintf("%08x", h), 2)
-      if ($4 == "stale") { split($5, a, " "); gone[a[1]] = 1 } }
-    END { for (i = 1; i <= n; i++) if (!(I[i] in gone)) print I[i], L[i] }')"
+      print substr(sprintf("%08x", h), 2), $0 }'
+}
+# live: ids of every note no stale note has retired (never deleted, only hidden). Kept in LIVE until the next append.
+live() {
+  [ -n "${LIVE+x}" ] || LIVE="$(ids | awk -F'\t' '{ L[++n] = $0; I[n] = $1; if ($5 == "stale") { split($6, a, " "); gone[a[1]] = 1 } }
+    END { for (i = 1; i <= n; i++) if (!(I[i] in gone)) print L[i] }')"
   [ -z "$LIVE" ] || printf '%s\n' "$LIVE"
 }
 is_live() { live | cut -f1 | grep -qx "$1"; }
@@ -133,6 +135,7 @@ cmd_in() {
   prev="$(last_of arrive)"
   since="$(echo "$prev" | cut -f3)"
   append "$agent" arrive "${prev:+after $(echo "$prev" | cut -f2)}"
+  live >/dev/null # computed once here; every subshell below reuses it
 
   echo "lore: $agent arrives${prev:+ after $(echo "$prev" | cut -f2) ($(echo "$prev" | cut -f1))} at $(head_sha) on $(git branch --show-current 2>/dev/null)"
   echo
@@ -266,9 +269,9 @@ case "${1:-}" in
   keep) shift; cmd_keep "$@" ;;
   drop) shift; cmd_drop "$@" ;;
   install) shift; cmd_install "$@" ;;
-  log) cat "$LOG" ;;
+  log) if [ "${2:-}" = --ids ]; then ids; else cat "$LOG"; fi ;;
   _commit) # a fium loop commits every attempt on loop/*; only its outcome note is worth keeping
     case "$(git branch --show-current 2>/dev/null)" in loop/*) exit 0 ;; esac
     a="$(current_agent)"; append "${a:-git}" commit "$(git log -1 --format=%s)" ;;
-  *) die "usage: lore in <you> | note <$(echo $KINDS | tr ' ' '|')> [--replaces <id>] <text> | stale <id> <why> | digest [done] | keep <why> | drop <why> | install [dir] | log" ;;
+  *) die "usage: lore in <you> | note <$(echo $KINDS | tr ' ' '|')> [--replaces <id>] <text> | stale <id> <why> | digest [done] | keep <why> | drop <why> | install [dir] | log [--ids]" ;;
 esac
