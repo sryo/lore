@@ -12,7 +12,7 @@ Any agent, from any vendor, in any session, picks up a repo's task where the las
 ## Goals, in priority order
 When two goals conflict, the higher one wins.
 
-1. **The next agent picks up.** After a switch it sees what it owns, the goal, the next step and any interrupted try, on the same machine or a fresh clone.
+1. **The next agent picks up.** After a switch it sees what it owns, the goal, the next step and any interrupted try.
 2. **Nothing is lost.** The history survives `reset --hard`, `clean -fdx`, worktrees and parallel writers.
 3. **Cheap to read.** Starting a session costs a few hundred tokens, however long the history.
 4. **Minimal.** One script and seven rules.
@@ -20,7 +20,7 @@ When two goals conflict, the higher one wins.
 ## How we know
 | Goal | Metric | Where | Run |
 |---|---|---|---|
-| 1 | test pass rate: `lore in`, `lore note`, `lore stale`, `lore digest`, `lore keep`, `lore drop`, `lore log`, a fresh clone, a decision from the first of 1000 notes | `test/run.sh` | `test/run.sh` |
+| 1 | test pass rate: `lore in`, `lore note`, `lore stale`, `lore digest`, `lore keep`, `lore drop`, `lore log`, a decision from the first of 1000 notes | `test/run.sh` | `test/run.sh` |
 | 1 | a real Codex, Gemini or fresh Claude session resumes a half-done task | `bench/vendors.sh` | costly: `bench/vendors.sh` |
 | 2 | test pass rate: the log after `git reset`, `git clean -fdx`, 20 parallel writers | `test/run.sh` | `test/run.sh` |
 | 1 | of goal, oldest decision, a dead end and next, how many `lore in` still shows after 1000 notes | `bench/run.sh` probes | `bench/run.sh` |
@@ -30,6 +30,6 @@ When two goals conflict, the higher one wins.
 Caps: `all=ask quality=hard time=ask+10%`
 
 ## Non-goals
-- Syncing the full history between machines. A fresh clone gets the last 30 notes from the committed HANDOFF.md, enough to continue.
+- Sharing notes between machines or with cloud agents. The log stays on the machine, and commits never carry it.
 - Summarizing with a model. Summaries are derived from the log by the script, so they can't drift.
 - Teaching context engineering. The upstream skill library is where that lives.

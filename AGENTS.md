@@ -4,7 +4,7 @@ How lore is built and how to work on it. Goals and how they are measured are in 
 
 This codebase is yours to shape: within a change, rework the structure rather than bolt onto it. Duplicates and bugs outside the change are named as the next change, not fixed in passing.
 
-Everything is `bin/lore`, one bash script (3.2, BSD tools, git only). The log lives in `$(git rev-parse --git-common-dir)/lore/log`; `out` mirrors its tail to `.lore/HANDOFF.md`. Every error starts with a stable `code:` and names the next command. The rules block agents follow is `RULES` inside the script; `install` copies it below.
+Everything is `bin/lore`, one bash script (3.2, BSD tools, git only). The log lives in `$(git rev-parse --git-common-dir)/lore/log` and never leaves the machine; no commit carries it. Every error starts with a stable `code:` and names the next command. The rules block agents follow is `RULES` inside the script; `install` copies it below.
 
 ## Test
 ```bash

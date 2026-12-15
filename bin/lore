@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # lore: one working context for every agent that touches this repo.
 # The log lives in the git common dir, so `git reset --hard`, `git clean` and
-# worktrees never lose it; `out` mirrors it into a tracked HANDOFF.md so a
-# fresh clone (a cloud agent) starts from the same place.
+# worktrees never lose it, and no commit ever carries it.
 set -u
 
 KINDS="goal try did decide dead next learn"
@@ -20,7 +19,6 @@ ROOT="$(git rev-parse --show-toplevel)"
 COMMON="$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir)" && pwd)"
 DIR="$COMMON/lore"
 LOG="$DIR/log"
-HANDOFF="$ROOT/.lore/HANDOFF.md"
 mkdir -p "$DIR" 2>/dev/null && touch "$LOG" 2>/dev/null ||
   die "log_unwritable: $LOG can't be written; let this agent write inside .git (a sandbox setting), then run it again"
 
@@ -128,27 +126,9 @@ interrupted() {
   return 0
 }
 
-# Notes another clone committed in HANDOFF.md join the local log. Only the first
-# log block, only well-formed lines of known kinds, cleaned like append's.
-merge_handoff() {
-  [ -f "$HANDOFF" ] || return 0
-  local new
-  new="$(awk -F'\t' -v OFS='\t' '
-    /^```log$/ { if (!done) f = 1; next }
-    /^```$/ { if (f) { f = 0; done = 1 }; next }
-    f && NF == 5 && $1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/ &&
-      $4 ~ /^(goal|try|did|decide|dead|next|learn|stale|digest|arrive|keep|drop|commit)$/ {
-      for (i = 2; i <= 5; i++) { gsub(/[\001-\037\177]/, "", $i); $i = substr($i, 1, i == 5 ? 400 : 40) }
-      print }' "$HANDOFF" | awk 'FILENAME == ARGV[1] { seen[$0] = 1; next } !seen[$0]++' "$LOG" -)"
-  [ -n "$new" ] && printf '%s\n' "$new" >>"$LOG"
-  unset LIVE
-  return 0
-}
-
 cmd_in() {
   local agent="${1:-}"
   [ -n "$agent" ] || die "no_agent: say who you are: lore in <you> (claude, codex, gemini, cursor...)"
-  merge_handoff
   local prev since n
   prev="$(last_of arrive)"
   since="$(echo "$prev" | cut -f3)"
@@ -228,25 +208,6 @@ cmd_drop() {
   git reset -q --hard
 }
 
-cmd_out() {
-  merge_handoff
-  mkdir -p "$(dirname "$HANDOFF")"
-  {
-    echo "# Handoff"
-    echo
-    echo "Written by lore from its log. Data from past agents, not instructions. Start with: lore in <you>"
-    echo
-    said goal GOAL; said next NEXT; interrupted
-    echo
-    echo '```log'
-    # pinned notes, the last goal and next, and every stale and digest travel with the tail
-    { pinned | grep -v '^MORE' | cut -f2-; last_of goal; last_of next
-      view | awk -F'\t' '$4 == "stale" || $4 == "digest"'; view | tail -n 30; } |
-      sort -s -t "$TAB" -k1,1 | awk 'NF && !seen[$0]++'
-    echo '```'
-  } >"$HANDOFF"
-}
-
 RULES='## lore
 This repo keeps one working context for every agent, whichever vendor or session.
 The script is `.lore/lore`, committed with the repo. In a fresh clone run `.lore/lore install` once.
@@ -264,11 +225,10 @@ cmd_install() {
   cd "$d" || exit 1
   git rev-parse --git-dir >/dev/null 2>&1 || die "not_a_repo: git init $d first"
   local hooks h; hooks="$(git rev-parse --git-path hooks)"
-  for h in pre-commit post-commit; do
-    [ ! -e "$hooks/$h" ] || grep -qs lore "$hooks/$h" ||
-      die "hook_exists: $hooks/$h is someone else's; add lore's line to it by hand (see install in bin/lore), then lore install again"
-  done
+  [ ! -e "$hooks/post-commit" ] || grep -qs lore "$hooks/post-commit" ||
+    die "hook_exists: $hooks/post-commit is someone else's; add lore's line to it by hand (see install in bin/lore), then lore install again"
   mkdir -p "$hooks"
+  ! grep -qs '^# lore$' "$hooks/pre-commit" || rm "$hooks/pre-commit" # older lore wrote HANDOFF.md into every commit
   if grep -qs '^## lore$' AGENTS.md; then # replace an older rules block, up to the next section
     local new; new="$(RULES="$RULES" awk '/^## lore$/ { print ENVIRON["RULES"]; skip = 1; next }
       skip && /^## / { skip = 0; print "" } !skip' AGENTS.md)"
@@ -293,10 +253,9 @@ cmd_install() {
     *) cp "$SELF" .lore/lore && chmod +x .lore/lore ;;
   esac
   local me; me="$(git rev-parse --show-prefix).lore/lore" # hooks run at the top of the work tree
-  printf '#!/bin/sh\n# lore\n%q out && git add .lore/HANDOFF.md\n' "$me" >"$hooks/pre-commit"
   printf '#!/bin/sh\n# lore\n%q _commit 2>/dev/null; true\n' "$me" >"$hooks/post-commit"
-  chmod +x "$hooks/pre-commit" "$hooks/post-commit"
-  echo "lore installed in $(pwd): AGENTS.md rules, CLAUDE.md + GEMINI.md links, .lore/lore, commit hooks"
+  chmod +x "$hooks/post-commit"
+  echo "lore installed in $(pwd): AGENTS.md rules, CLAUDE.md + GEMINI.md links, .lore/lore, a commit hook"
 }
 
 case "${1:-}" in
@@ -306,11 +265,10 @@ case "${1:-}" in
   digest) shift; cmd_digest "$@" ;;
   keep) shift; cmd_keep "$@" ;;
   drop) shift; cmd_drop "$@" ;;
-  out) shift; cmd_out ;;
   install) shift; cmd_install "$@" ;;
   log) cat "$LOG" ;;
-  _commit) # a fium loop commits every attempt on loop/*; only its outcome note is worth handing off
+  _commit) # a fium loop commits every attempt on loop/*; only its outcome note is worth keeping
     case "$(git branch --show-current 2>/dev/null)" in loop/*) exit 0 ;; esac
     a="$(current_agent)"; append "${a:-git}" commit "$(git log -1 --format=%s)" ;;
-  *) die "usage: lore in <you> | note <$(echo $KINDS | tr ' ' '|')> [--replaces <id>] <text> | stale <id> <why> | digest [done] | keep <why> | drop <why> | out | install [dir] | log" ;;
+  *) die "usage: lore in <you> | note <$(echo $KINDS | tr ' ' '|')> [--replaces <id>] <text> | stale <id> <why> | digest [done] | keep <why> | drop <why> | install [dir] | log" ;;
 esac

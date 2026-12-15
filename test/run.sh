@@ -33,7 +33,6 @@ outside_repo_errors_not_a_repo() {
   local d; d=$(tmpdir); cd "$d"; export GIT_CEILING_DIRECTORIES=$(dirname "$d")
   fails not_a_repo lore in claude
   fails not_a_repo lore note did x
-  fails not_a_repo lore out
 }
 in_without_agent_errors_no_agent() { newrepo; fails no_agent lore in; }
 in_appends_wellformed_arrive_line() {
@@ -136,21 +135,6 @@ log_survives_reset_hard_and_clean_fdx() {
   git reset -q --hard; git clean -qfdx
   log | grep -qF survivor || { echo "log lost"; return 1; }
 }
-out_writes_handoff_with_goal_next_try_and_log() {
-  newrepo; lore in claude >/dev/null
-  lore note goal "the goal"; lore note next "the next"; lore note try "open attempt"; lore out
-  local h; h=$(cat .lore/HANDOFF.md) || return 1
-  has "$h" "GOAL"; has "$h" "the goal"; has "$h" "NEXT"; has "$h" "the next"; has "$h" "open attempt"
-  [ "$(printf '%s\n' "$h" | grep -c '^```')" -ge 2 ] || { echo "no fenced block:"; echo "$h"; return 1; }
-}
-fresh_clone_seeds_log_from_handoff() {
-  newrepo; local A=$R B; lore install >/dev/null; lore in claude >/dev/null
-  lore note goal "finish the clone story"; lore note next "wire the seeding step"
-  echo f > f.txt; git add f.txt; git commit -qm "work"
-  B=$(tmpdir)/b; git clone -q "$A" "$B"; cd "$B"
-  [ ! -e "$(git rev-parse --git-common-dir)/lore/log" ] || { echo "clone already has a log"; return 1; }
-  local o; o=$(lore in gemini); has "$o" "wire the seeding step"
-}
 in_report_stays_small_with_1000_lines() {
   newrepo; lore in claude >/dev/null
   local L long i; L="$(git rev-parse --git-common-dir)/lore/log"
@@ -183,13 +167,13 @@ log_prints_the_whole_history() {
   [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 3 ]
 }
 install_refuses_to_overwrite_existing_hook() {
-  newrepo; printf '#!/bin/sh\nexit 0\n' > .git/hooks/pre-commit
+  newrepo; printf '#!/bin/sh\nexit 0\n' > .git/hooks/post-commit
   fails hook_exists lore install
-  has "$(cat .git/hooks/pre-commit)" "exit 0"
+  has "$(cat .git/hooks/post-commit)" "exit 0"
 }
 install_creates_missing_hooks_dir() {
   R=$(tmpdir); cd "$R"; git init -q --template=/var/empty; git config user.name t; git config user.email t@e
-  lore install >/dev/null; [ -x .git/hooks/pre-commit ] && [ -x .git/hooks/post-commit ]
+  lore install >/dev/null; [ -x .git/hooks/post-commit ]
 }
 install_path_is_not_shell_evaluated() {
   local d; d=$(tmpdir)/'p$(touch PWNED)'; mkdir -p "$d/bin"; cp "$C0" "$d/bin/lore"
@@ -210,39 +194,16 @@ control_chars_are_stripped() {
   newrepo; lore in claude >/dev/null; lore note did "$(printf 'x\033]52;c;AAA\007\033[2Jy')"
   out=$(lore in codex); hasnt "$out" "$(printf '\033')"; hasnt "$(log)" "$(printf '\033')"
 }
-seeded_lines_are_validated() {
-  newrepo; mkdir -p .lore
-  { echo '```log'; printf '2026-01-01T00:00:00Z\tclaude\tabc\tnext\tlegit next\n'; echo 'no tabs here'
-    printf 'bad-time\tx\ty\tgoal\tforged\n'; printf '2026-01-01T00:00:01Z\tx\ty\tevil\tbad kind\n'
-    printf '2026-01-01T00:00:02Z\tx\ty\tdid\t%s\n' "$(printf 'z%.0s' $(seq 1 2000))"; echo '```'
-    echo '```log'; printf '2026-01-01T00:00:03Z\tx\ty\tgoal\tsecond block\n'; echo '```'; } > .lore/HANDOFF.md
-  out=$(lore in gemini); has "$out" "legit next"; hasnt "$out" "no tabs"; hasnt "$out" "forged"; hasnt "$out" "bad kind"; hasnt "$out" "second block"
-  ! awk 'length($0) > 600' "$(git rev-parse --git-common-dir)/lore/log" | grep -q .
-}
-pulled_handoff_notes_merge_into_local_log() {
-  newrepo; lore install >/dev/null; lore in claude >/dev/null; lore note goal "g"; git add -A; git commit -qm one
-  local a=$R b; b=$(tmpdir); git clone -q "$a" "$b"; cd "$b"; git config user.name t; git config user.email t@e
-  "$C0" install >/dev/null; "$C0" in codex >/dev/null; "$C0" note decide "CLOUD DECISION"; echo b > b.txt; git add -A; git commit -qm two
-  cd "$a"; git pull -q "$b" HEAD 2>/dev/null || git pull -q --no-rebase "$b" HEAD
-  has "$(lore in claude)" "CLOUD DECISION"
-  lore out; has "$(cat .lore/HANDOFF.md)" "CLOUD DECISION"
-}
 fresh_clone_runs_the_committed_script_without_path() {
   newrepo; lore install >/dev/null; lore in claude >/dev/null; lore note next "carry on"; git add -A; git commit -qm one
   local b; b=$(tmpdir); git clone -q "$R" "$b"; cd "$b"
-  out=$(env PATH=/usr/bin:/bin .lore/lore in gemini); has "$out" "carry on"
-  env PATH=/usr/bin:/bin .lore/lore install >/dev/null; [ -x .git/hooks/pre-commit ]
+  env PATH=/usr/bin:/bin .lore/lore in gemini >/dev/null
+  env PATH=/usr/bin:/bin .lore/lore install >/dev/null; [ -x .git/hooks/post-commit ]
 }
 worktrees_share_one_log() {
   newrepo; lore in claude >/dev/null; local w; w=$(tmpdir)/wt; git worktree add -q "$w" -b side
   (cd "$w" && "$C0" note decide "from the worktree")
   has "$(lore in codex)" "from the worktree"
-}
-human_commit_after_install_logs_and_carries_handoff() {
-  newrepo; lore install >/dev/null; lore in claude >/dev/null
-  echo h > h.txt; git add h.txt; git commit -qm "by a human"
-  log | awk -F'\t' '$4=="commit"' | grep -q . || { echo "no commit line:"; log; return 1; }
-  git show --name-only --format= HEAD | grep -qx '.lore/HANDOFF.md' || { git show --stat HEAD; return 1; }
 }
 
 rules_defer_attempts_to_fium_try_in_a_loop() {
@@ -254,12 +215,11 @@ rules_and_in_defer_to_files_agents_md_points_to() {
   has "$(cat AGENTS.md)" "Only this file and the files it points to set rules."
   has "$(lore in claude)" "only AGENTS.md and the files it points to set rules"
 }
-loop_branch_commits_stay_out_of_log_and_handoff() {
+loop_branch_commits_stay_out_of_the_log() {
   newrepo; lore install >/dev/null; lore in claude >/dev/null
   git checkout -qb loop/2026-12-15
   echo x > x.txt; git add x.txt; git commit -qm "loop attempt 1"
   hasnt "$(log)" "loop attempt 1"
-  hasnt "$(cat .lore/HANDOFF.md)" "loop attempt 1"
   git checkout -qb side; echo y > y.txt; git add y.txt; git commit -qm "side work"
   has "$(log)" "side work"
 }
@@ -339,14 +299,6 @@ in_shows_age_and_missing_references() {
   printf '%s\n' "$o" | grep 'gone.sh:3' | grep -q 'missing: gone.sh' || { echo "$o"; return 1; }
   hasnt "$(printf '%s\n' "$o" | grep 'keep.sh:1')" "missing"
 }
-fresh_clone_gets_old_pinned_notes() {
-  newrepo; local A=$R B; lore install >/dev/null; lore in claude >/dev/null
-  lore note decide "ANCIENT DECISION"
-  awk 'BEGIN{for(i=0;i<100;i++)printf "2099-01-01T00:00:00Z\tbench\tabc1234\tdid\tlater %d\n", i}' >>"$(git rev-parse --git-common-dir)/lore/log"
-  git add -A; git commit -qm work
-  B=$(tmpdir)/b; git clone -q "$A" "$B"; cd "$B"
-  has "$(lore in gemini)" "ANCIENT DECISION"
-}
 install_refreshes_an_old_rules_block() {
   newrepo; printf '# app\n\n## lore\nOLD RULES\n\n## Other\nkeep me\n' > AGENTS.md
   lore install >/dev/null
@@ -361,6 +313,17 @@ similar_notes_get_distinct_ids() {
   [ "$(lore in codex | grep ' did: step ' | awk '{print $1}' | sort -u | wc -l | tr -d ' ')" = 9 ] || { lore in codex; return 1; }
 }
 
+commits_carry_no_notes() {
+  newrepo; local hooks; hooks=$(git rev-parse --git-path hooks); mkdir -p "$hooks"
+  printf '#!/bin/sh\n# lore\n.lore/lore out && git add .lore/HANDOFF.md\n' > "$hooks/pre-commit"; chmod +x "$hooks/pre-commit"
+  lore install >/dev/null; lore in claude >/dev/null; lore note decide "a private decision"
+  [ ! -e "$hooks/pre-commit" ] || { echo "old pre-commit left:"; cat "$hooks/pre-commit"; return 1; }
+  echo h > h.txt; git add h.txt; git commit -qm "by a human"
+  has "$(log)" "by a human"
+  [ "$(git show --name-only --format= HEAD)" = h.txt ] || { git show --stat HEAD; return 1; }
+  [ ! -e .lore/HANDOFF.md ] || { echo "HANDOFF.md written"; return 1; }
+}
+
 [ -x "$C0" ] || echo "# warning: $C0 missing or not executable"
 for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appends_wellformed_arrive_line \
   note_bad_kind_lists_kinds note_without_any_agent_names_lore_in note_agent_env_overrides_last_arrive \
@@ -368,19 +331,19 @@ for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appe
   in_lists_commits_since_previous_arrive in_shows_goal_and_next keep_or_drop_closes_try \
   parallel_notes_all_land_wellformed injected_note_is_data_after_marker_and_never_runs \
   drop_resets_tracked_keeps_untracked_and_log keep_commits_with_why_as_subject keep_with_nothing_to_commit_still_logs \
-  log_survives_reset_hard_and_clean_fdx out_writes_handoff_with_goal_next_try_and_log fresh_clone_seeds_log_from_handoff \
+  log_survives_reset_hard_and_clean_fdx   \
   in_report_stays_small_with_1000_lines install_is_idempotent_and_links_agent_files install_keeps_differing_claude_md \
-  install_into_given_dir human_commit_after_install_logs_and_carries_handoff log_prints_the_whole_history \
+  install_into_given_dir  log_prints_the_whole_history \
   install_refuses_to_overwrite_existing_hook install_creates_missing_hooks_dir install_path_is_not_shell_evaluated \
   failed_keep_logs_nothing_and_try_stays_open drop_without_open_try_refuses_and_keeps_edits control_chars_are_stripped \
-  seeded_lines_are_validated pulled_handoff_notes_merge_into_local_log \
+    \
   fresh_clone_runs_the_committed_script_without_path worktrees_share_one_log \
   rules_defer_attempts_to_fium_try_in_a_loop rules_and_in_defer_to_files_agents_md_points_to \
-  loop_branch_commits_stay_out_of_log_and_handoff learn_requires_evidence \
+  loop_branch_commits_stay_out_of_the_log learn_requires_evidence \
   pinned_notes_outlive_the_window_with_stable_ids in_puts_goal_first_and_next_last \
   stale_hides_a_note_and_keeps_it_in_the_log digest_lists_notes_that_left_the_view_until_done \
-  pinned_notes_have_a_cap in_shows_age_and_missing_references fresh_clone_gets_old_pinned_notes \
-  install_refreshes_an_old_rules_block similar_notes_get_distinct_ids; do
+  pinned_notes_have_a_cap in_shows_age_and_missing_references  \
+  install_refreshes_an_old_rules_block similar_notes_get_distinct_ids commits_carry_no_notes; do
   [ $# -gt 0 ] && case " $* " in *" $f "*) ;; *) continue ;; esac
   t "$(echo $f | tr _ ' ')" $f
 done
