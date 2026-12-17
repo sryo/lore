@@ -36,13 +36,11 @@ append() { # agent kind text...
   unset LIVE
 }
 
-view() { sort -s -t "$TAB" -k1,1 "$LOG"; } # by time, so notes merged from a clone fall in place
-
-# A note's id is a djb2 hash of its log line, so every clone computes the same one; other tools read them from log --ids.
-ids() { # "id<TAB>line" for every note, by time
-  view | LC_ALL=C awk 'BEGIN { FS = OFS = "\t"; for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i }
+# A note's id is a djb2 hash of its log line, so it never changes; other tools read them from log --ids.
+ids() { # "id<TAB>line" for every note
+  LC_ALL=C awk 'BEGIN { FS = OFS = "\t"; for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i }
     { h = 5381; for (i = 1; i <= length($0); i++) h = (h * 33 + ord[substr($0, i, 1)]) % 4294967296
-      print substr(sprintf("%08x", h), 2), $0 }'
+      print substr(sprintf("%08x", h), 2), $0 }' "$LOG"
 }
 # live: ids of every note no stale note has retired (never deleted, only hidden). Kept in LIVE until the next append.
 live() {
@@ -66,7 +64,7 @@ need_agent() {
 }
 
 open_try() { # last try with no keep/drop after it
-  view | awk -F'\t' '$4=="try"{t=$0} $4=="keep"||$4=="drop"{t=""} END{if(t)print t}'
+  awk -F'\t' '$4=="try"{t=$0} $4=="keep"||$4=="drop"{t=""} END{if(t)print t}' "$LOG"
 }
 
 # What a note cites: SHAs (7-40 hex with a digit) and paths (a.sh, src/x.c:42).
@@ -109,18 +107,19 @@ pinned() { # the newest pinned notes that fit PINNED_MAX, oldest first
     END { for (i = n; i >= 1; i--) { t += S[i]; if (t > max) break }
           if (i > 0) printf "MORE\t%d\n", i; for (j = i + 1; j <= n; j++) print L[j] }'
 }
-flow() { # live notes that are neither pinned nor bookkeeping
-  live | awk -F'\t' -v skip=" $PINNED arrive stale digest " '!index(skip, " " $5 " ")'
+HIDDEN=" $PINNED goal next arrive stale digest " # goal and next have lines of their own, which show only the current one
+flow() { # live notes shown as recent work
+  live | awk -F'\t' -v skip="$HIDDEN" '!index(skip, " " $5 " ")'
 }
 undigested() { # flow notes that left the window since the last digest
   local last; last="$(last_of digest | cut -f5 | cut -d' ' -f1)"
-  flow | awk -F'\t' -v w="$WINDOW" -v last="$last" '{ n++; L[n] = $0; if ($1 == last) s = n }
+  live | awk -F'\t' -v w="$WINDOW" -v last="$last" -v skip="$HIDDEN" '!index(skip, " " $5 " ") { L[++n] = $0 } $1 == last { s = n }
     END { for (i = s + 1; i <= n - w; i++) print L[i] }'
 }
 
-said() { # kind label -> "LABEL: text (age)"
-  local l; l="$(last_of "$1")"
-  [ -n "$l" ] && echo "$2: $(echo "$l" | cut -f5)$(age "$(echo "$l" | cut -f3)")"
+said() { # kind label -> "LABEL: text (age) [id]"
+  local l; l="$(live | awk -F'\t' -v k="$1" '$5 == k { l = $0 } END { print l }')"
+  [ -n "$l" ] && echo "$2: $(echo "$l" | cut -f6)$(age "$(echo "$l" | cut -f4)") [${l%%"$TAB"*}]"
   return 0
 }
 interrupted() {

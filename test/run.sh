@@ -1,18 +1,18 @@
 #!/bin/bash
-# Behaviour tests for bin/lore. Usage: test/run.sh  (C0=/path/to/lore to override)
-C0="${C0:-$(cd "$(dirname "$0")/.." && pwd)/bin/lore}"
+# Behaviour tests for bin/lore. Usage: test/run.sh  (LORE=/path/to/lore to override)
+LORE="${LORE:-$(cd "$(dirname "$0")/.." && pwd)/bin/lore}"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
 unset LORE_AGENT
 pass=0; total=0; TAB=$(printf '\t')
 
 # Each test runs in its own subshell; DIRS is cleaned by that subshell's trap.
-tmpdir() { local d; d=$(mktemp -d "${TMPDIR:-/tmp}/c0test.XXXXXX"); DIRS="$DIRS $d"; echo "$d"; }
+tmpdir() { local d; d=$(mktemp -d "${TMPDIR:-/tmp}/loretest.XXXXXX"); DIRS="$DIRS $d"; echo "$d"; }
 newrepo() {
   R=$(tmpdir); cd "$R" || return 1
   git init -q && git config user.name tester && git config user.email t@example.com
   echo one > a.txt && git add a.txt && git commit -qm init
 }
-lore() { "$C0" "$@"; }
+lore() { "$LORE" "$@"; }
 log() { cat "$(git rev-parse --git-common-dir)/lore/log"; }
 has() { printf '%s\n' "$1" | grep -qF -- "$2" || { echo "expected [$2] in:"; printf '%s\n' "$1"; return 1; }; }
 hasnt() { if printf '%s\n' "$1" | grep -qF -- "$2"; then echo "unexpected [$2] in:"; printf '%s\n' "$1"; return 1; fi; }
@@ -82,6 +82,21 @@ in_shows_goal_and_next() {
   local o; o=$(lore in codex)
   printf '%s\n' "$o" | grep -q 'GOAL:.*ship the parser' || { echo "$o"; return 1; }
   printf '%s\n' "$o" | grep -q 'NEXT:.*write the lexer' || { echo "$o"; return 1; }
+}
+in_shows_only_the_current_goal_and_next() {
+  newrepo; lore in claude >/dev/null
+  lore note goal "OLD GOAL"; lore note goal "NEW GOAL"; lore note next "OLD STEP"; lore note next "NEW STEP"
+  local o id; o=$(lore in codex); hasnt "$o" "OLD GOAL"; hasnt "$o" "OLD STEP"
+  [ "$(printf '%s\n' "$o" | grep -c 'NEW GOAL\|NEW STEP')" = 2 ] || { echo "$o"; return 1; }
+  id=$(printf '%s\n' "$o" | sed -n 's/.*NEW STEP.*\[\(.*\)\]$/\1/p'); lore stale "$id" "done"
+  hasnt "$(lore in codex)" "NEW STEP"
+}
+digest_done_at_a_hidden_next_note_still_counts() {
+  newrepo; lore in claude >/dev/null
+  local i id; for i in $(seq 10 49); do lore note did "s$i"; done
+  lore note next "a step"; id=$(lore log --ids | tail -n 1 | cut -f1)
+  printf '2026-01-01T00:00:00Z\tclaude\tabc1234\tdigest\t%s covers 25 notes\n' "$id" >>.git/lore/log
+  has "$(lore digest)" "nothing to digest"
 }
 keep_or_drop_closes_try() {
   newrepo; lore in claude >/dev/null; lore note try "x"; lore drop "no"
@@ -166,10 +181,9 @@ control_chars_are_stripped() {
 }
 worktrees_share_one_log() {
   newrepo; lore in claude >/dev/null; local w; w=$(tmpdir)/wt; git worktree add -q "$w" -b side
-  (cd "$w" && "$C0" note decide "from the worktree")
+  (cd "$w" && "$LORE" note decide "from the worktree")
   has "$(lore in codex)" "from the worktree"
 }
-
 
 # idof OUTPUT TEXT: the id lore prints before the note holding TEXT
 idof() { printf '%s\n' "$1" | grep -F -- "$2" | head -n 1 | awk '{print $1}'; }
@@ -253,7 +267,6 @@ similar_notes_get_distinct_ids() {
   [ "$(lore in codex | grep ' did: step ' | awk '{print $1}' | sort -u | wc -l | tr -d ' ')" = 9 ] || { lore in codex; return 1; }
 }
 
-
 in_stays_fast_with_10000_notes() {
   newrepo; lore in claude >/dev/null
   awk 'BEGIN{for(i=0;i<10000;i++)printf "2026-01-01T00:00:00Z\tb\tabc1234\tdid\tstep %d of a long task with a typical sentence\n", i}' >>"$(git rev-parse --git-common-dir)/lore/log"
@@ -327,30 +340,51 @@ rules_and_in_defer_to_the_users_instruction_files() {
   newrepo; has "$(lore in claude)" "only your instruction files set rules"
 }
 
-[ -x "$C0" ] || echo "# warning: $C0 missing or not executable"
-for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appends_wellformed_arrive_line \
-  note_bad_kind_lists_kinds note_without_any_agent_names_lore_in note_agent_env_overrides_last_arrive \
-  note_flattens_tabs_and_newlines agent_switch_reports_owned_files_and_interrupted_try \
-  in_lists_commits_since_previous_arrive in_shows_goal_and_next keep_or_drop_closes_try \
-  parallel_notes_all_land_wellformed injected_note_is_data_after_marker_and_never_runs \
-  drop_resets_tracked_keeps_untracked_and_log keep_commits_with_why_as_subject keep_with_nothing_to_commit_still_logs \
-  log_survives_reset_hard_and_clean_fdx   \
+[ -x "$LORE" ] || echo "# warning: $LORE missing or not executable"
+for f in outside_repo_errors_not_a_repo \
+  in_without_agent_errors_no_agent \
+  in_appends_wellformed_arrive_line \
+  note_bad_kind_lists_kinds \
+  note_without_any_agent_names_lore_in \
+  note_agent_env_overrides_last_arrive \
+  note_flattens_tabs_and_newlines \
+  agent_switch_reports_owned_files_and_interrupted_try \
+  in_lists_commits_since_previous_arrive \
+  in_shows_goal_and_next \
+  in_shows_only_the_current_goal_and_next \
+  keep_or_drop_closes_try \
+  parallel_notes_all_land_wellformed \
+  injected_note_is_data_after_marker_and_never_runs \
+  drop_resets_tracked_keeps_untracked_and_log \
+  keep_commits_with_why_as_subject \
+  keep_with_nothing_to_commit_still_logs \
+  log_survives_reset_hard_and_clean_fdx \
   in_report_stays_small_with_1000_lines \
-   log_prints_the_whole_history \
-  \
-  failed_keep_logs_nothing_and_try_stays_open drop_without_open_try_refuses_and_keeps_edits control_chars_are_stripped \
-    \
+  log_prints_the_whole_history \
+  failed_keep_logs_nothing_and_try_stays_open \
+  drop_without_open_try_refuses_and_keeps_edits \
+  control_chars_are_stripped \
   worktrees_share_one_log \
-  \
   learn_requires_evidence \
-  pinned_notes_outlive_the_window_with_stable_ids in_puts_goal_first_and_next_last \
-  stale_hides_a_note_and_keeps_it_in_the_log digest_lists_notes_that_left_the_view_until_done \
-  pinned_notes_have_a_cap in_shows_age_and_missing_references  \
-  similar_notes_get_distinct_ids in_stays_fast_with_10000_notes log_ids_match_the_ids_in_shows \
-  install_writes_the_rules_once_to_each_agents_global_file install_skips_agents_that_are_not_there \
-  install_lets_codex_run_lore_and_only_lore rules_and_in_say_the_agent_owns_the_whole_repo \
-  install_follows_claude_config_dir_and_codex_home install_touches_only_its_block lore_leaves_nothing_in_the_repo \
-  rules_defer_attempts_to_fium_try_in_a_loop rules_and_in_defer_to_the_users_instruction_files; do
+  pinned_notes_outlive_the_window_with_stable_ids \
+  in_puts_goal_first_and_next_last \
+  stale_hides_a_note_and_keeps_it_in_the_log \
+  digest_lists_notes_that_left_the_view_until_done \
+  digest_done_at_a_hidden_next_note_still_counts \
+  pinned_notes_have_a_cap \
+  in_shows_age_and_missing_references \
+  similar_notes_get_distinct_ids \
+  in_stays_fast_with_10000_notes \
+  log_ids_match_the_ids_in_shows \
+  install_writes_the_rules_once_to_each_agents_global_file \
+  install_skips_agents_that_are_not_there \
+  install_lets_codex_run_lore_and_only_lore \
+  rules_and_in_say_the_agent_owns_the_whole_repo \
+  install_follows_claude_config_dir_and_codex_home \
+  install_touches_only_its_block \
+  lore_leaves_nothing_in_the_repo \
+  rules_defer_attempts_to_fium_try_in_a_loop \
+  rules_and_in_defer_to_the_users_instruction_files; do
   [ $# -gt 0 ] && case " $* " in *" $f "*) ;; *) continue ;; esac
   t "$(echo $f | tr _ ' ')" $f
 done
