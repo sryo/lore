@@ -140,7 +140,7 @@ cmd_in() {
 
   echo "lore: $agent arrives${prev:+ after $(echo "$prev" | cut -f2) ($(echo "$prev" | cut -f1))} at $(head_sha) on $(git branch --show-current 2>/dev/null)"
   echo
-  echo "YOU OWN everything below, whoever wrote it. Finish it, fix it, or drop it with a reason:"
+  echo "YOU OWN everything in this repo, whoever wrote it. New since the last agent; finish it, fix it, or drop it with a reason:"
   git status -s | head -40 | sed 's/^/  /'
   if [ -n "$since" ] && [ "$since" != none ] && [ "$since" != "$(head_sha)" ] &&
     git cat-file -e "$since" 2>/dev/null; then
@@ -213,9 +213,9 @@ cmd_drop() {
 }
 
 RULES='## lore
-In a git repo, lore keeps one working context for every agent, whichever vendor or session. Its log stays inside .git, on this machine.
+In a git repo, lore keeps one working context for every agent, whichever vendor or session: what was tried, decided and left to do. Look there before asking the user. Its log is `.git/lore/log`, on this machine.
 1. First command of every session in a git repo: `lore in <you>` (claude, codex, gemini, cursor...). Read all it prints, and do what it asks of lore.
-2. You own everything it lists under YOU OWN, whoever wrote it. Finish it, fix it, or drop it with a reason. Never "a previous agent did this".
+2. You own everything in the repo, whoever wrote it: code, uncommitted edits, open tries, next steps. Start with what it lists under YOU OWN. Finish it, fix it, or drop it with a reason. Never "a previous agent did this".
 3. Before an edit: `lore note try "<what and why>"`. After: `lore keep "<why>"` (commits) or `lore drop "<why>"` (resets). In a fium loop, `fium try` is the attempt: skip try, keep and drop there, and note the outcome as decide or dead.
 4. Log decisions, dead ends and lessons when they happen: `lore note decide|dead "<...>"`, and `lore note learn "<lesson>"` citing its proof (a SHA, a file:line or a `command`). They stay pinned. Never retry a dead end without a new reason. When one stops holding: `lore stale <id> "<why>"`.
 5. Write exact paths, SHAs and error text. Put big output in a file and note its path.
@@ -239,6 +239,14 @@ cmd_install() { # the rules go once into each agent's own global file, so every 
     put_rules "$f" || die "rules_unwritable: $f can't be written; fix its permissions, then lore install again"
     echo "lore rules in $f"; n=$((n + 1))
   done
+  # Codex's sandbox blocks writes to .git, where the log lives; this lets lore, and nothing else, run outside it
+  f="${CODEX_HOME:-$HOME/.codex}"
+  if [ -d "$f" ]; then
+    f="$f/rules/lore.rules"
+    mkdir -p "$(dirname "$f")" && printf '%s\n' 'prefix_rule(pattern = ["lore"], decision = "allow")' >"$f" ||
+      die "rules_unwritable: $f can't be written; fix its permissions, then lore install again"
+    echo "Codex may run lore outside its sandbox: $f"
+  fi
   [ $n -gt 0 ] || die "no_agents: found none of ~/.claude, ~/.codex, ~/.gemini; for other agents paste lore rules into their own rules settings"
   echo "For Cursor and other agents, paste lore rules into their own rules settings."
 }

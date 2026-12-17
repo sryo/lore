@@ -281,6 +281,17 @@ install_writes_the_rules_once_to_each_agents_global_file() {
     has "$(cat "$HOME/$f")" "lore in <you>"
   done
 }
+install_lets_codex_run_lore_and_only_lore() {
+  fakehome; lore install >/dev/null; lore install >/dev/null
+  [ "$(cat "$HOME/.codex/rules/lore.rules")" = 'prefix_rule(pattern = ["lore"], decision = "allow")' ] || { cat "$HOME/.codex/rules/lore.rules"; return 1; }
+  rm -r "$HOME/.codex"; lore install >/dev/null
+  [ ! -e "$HOME/.codex" ] || { echo "made a .codex for an agent that is not there"; return 1; }
+}
+rules_and_in_say_the_agent_owns_the_whole_repo() {
+  has "$(lore rules)" "You own everything in the repo, whoever wrote it"
+  has "$(lore rules)" ".git/lore/log"
+  newrepo; has "$(lore in claude)" "YOU OWN everything in this repo, whoever wrote it"
+}
 install_skips_agents_that_are_not_there() {
   fakehome; rm -r "$HOME/.gemini"; lore install >/dev/null
   [ ! -e "$HOME/.gemini" ] || { ls -la "$HOME"; return 1; }
@@ -337,6 +348,7 @@ for f in outside_repo_errors_not_a_repo in_without_agent_errors_no_agent in_appe
   pinned_notes_have_a_cap in_shows_age_and_missing_references  \
   similar_notes_get_distinct_ids in_stays_fast_with_10000_notes log_ids_match_the_ids_in_shows \
   install_writes_the_rules_once_to_each_agents_global_file install_skips_agents_that_are_not_there \
+  install_lets_codex_run_lore_and_only_lore rules_and_in_say_the_agent_owns_the_whole_repo \
   install_follows_claude_config_dir_and_codex_home install_touches_only_its_block lore_leaves_nothing_in_the_repo \
   rules_defer_attempts_to_fium_try_in_a_loop rules_and_in_defer_to_the_users_instruction_files; do
   [ $# -gt 0 ] && case " $* " in *" $f "*) ;; *) continue ;; esac

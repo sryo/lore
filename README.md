@@ -12,7 +12,7 @@ lore lets you switch coding agents mid-task, Claude to Codex to Gemini, or just 
 git clone https://github.com/sryo/lore ~/lore && ln -s ~/lore/bin/lore /usr/local/bin/lore
 lore install
 ```
-`install` adds lore's rules once to the global files Claude Code, Codex and Gemini CLI read (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`). From then on it works in every git repo you open, and adds nothing to any of them: no files, no hooks. The notes live inside `.git`. For Cursor, paste `lore rules` into Settings → Rules.
+`install` adds lore's rules once to the global files Claude Code, Codex and Gemini CLI read (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`). It also adds one Codex rule, `~/.codex/rules/lore.rules`, that lets `lore` and nothing else run outside Codex's sandbox without asking, because the sandbox blocks writes to `.git`, where the notes live. From then on it works in every git repo you open, and adds nothing to any of them: no files, no hooks. The notes live inside `.git`. For Cursor, paste `lore rules` into Settings → Rules.
 
 ## Use
 Agents type these; you rarely do.
