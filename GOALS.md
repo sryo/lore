@@ -27,7 +27,7 @@ When two goals conflict, the higher one wins.
 | 3 | bytes `lore in` prints after 1000 notes | `bench/run.sh` | `bench/run.sh` |
 | 4 | lines of code in `bin/lore` | `bench/run.sh` | `bench/run.sh` |
 
-Caps: `all=ask quality=hard time=ask+10%`
+Caps: `all=ask quality=hard time=ask+10% loc=ask+10% bytes=ask+10%`
 
 ## Non-goals
 - Sharing notes between machines or with cloud agents. The log stays on the machine, and commits never carry it.
